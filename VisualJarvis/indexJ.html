@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J.A.R.V.I.S</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cyan: #00e5ff;
+      --blue: #0a7cff;
+      --dim: rgba(0, 229, 255, 0.35);
+      --faint: rgba(0, 229, 255, 0.12);
+      --bg: #03070d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--cyan);
+      font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 300px 1fr 300px;
+      position: relative;
+    }
+
+    /* ---------- Fundo: brilho ciano que surge e some suavemente ---------- */
+    #fundo {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #fundo::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 50%, #0b2233 0%, var(--bg) 70%);
+      opacity: 0;
+      transition: opacity 1.5s ease;
+    }
+
+    body.ativo #fundo::before { opacity: 1; }
+
+    /* ---------- Poeira espacial ---------- */
+    #poeira {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* conteúdo acima do fundo e da poeira */
+    .painel, .centro, .relogio { position: relative; z-index: 1; }
+    .relogio { position: fixed; z-index: 5; }
+
+    /* ---------- Painéis laterais ---------- */
+    .painel {
+      padding: 30px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    /* espaço no topo do painel direito para o relógio não sobrepor */
+    .painel-direita {
+      padding-top: 140px;
+    }
+
+    .painel-titulo {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      border-bottom: 1px solid var(--dim);
+      padding-bottom: 8px;
+      margin-bottom: 4px;
+    }
+
+    .card {
+      border: 1px solid var(--dim);
+      background: rgba(0, 229, 255, 0.04);
+      padding: 14px;
+      position: relative;
+    }
+
+    .card::before, .card::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: var(--cyan);
+      border-style: solid;
+    }
+    .card::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .card::after  { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .rotulo {
+      font-size: 11px;
+      letter-spacing: 2px;
+      opacity: 0.6;
+      text-transform: uppercase;
+    }
+
+    .valor-grande {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 36px;
+      margin: 6px 0;
+      text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+    }
+
+    .linha-dado {
+      display: flex;
+      justify-content: space-between;
+      font-size: 15px;
+      padding: 4px 0;
+      border-bottom: 1px dotted var(--faint);
+    }
+
+    /* ---------- Manchetes ---------- */
+    .manchete {
+      border-left: 2px solid var(--cyan);
+      padding: 10px 12px;
+      background: rgba(0, 229, 255, 0.04);
+    }
+
+    .manchete h3 {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+
+    .manchete small {
+      font-size: 11px;
+      opacity: 0.55;
+      letter-spacing: 1px;
+    }
+
+    .btn-manchete {
+      margin-top: 8px;
+      background: transparent;
+      color: var(--cyan);
+      border: 1px solid var(--dim);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      letter-spacing: 2px;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-manchete:hover { background: var(--faint); }
+
+    /* ---------- Topo direito: relógio ---------- */
+    .relogio {
+      position: fixed;
+      top: 20px;
+      right: 28px;
+      text-align: right;
+      z-index: 5;
+    }
+
+    #hora {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 34px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 12px rgba(0, 229, 255, 0.7);
+    }
+
+    #data {
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    /* ---------- Núcleo central ---------- */
+    .centro {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nucleo {
+      position: relative;
+      width: 480px;
+      height: 480px;
+    }
+
+    /* Os anéis são girados pelo JavaScript (sem animações CSS), para a transição ser contínua */
+    .anel {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .a1 {
+      border: 3px solid transparent;
+      border-top-color: var(--cyan);
+      border-bottom-color: var(--dim);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.25);
+    }
+
+    .a2 {
+      inset: 30px;
+      border: 1px dashed var(--dim);
+    }
+
+    .a3 {
+      inset: 60px;
+      border: 2px solid transparent;
+      border-left-color: var(--cyan);
+      border-right-color: var(--blue);
+    }
+
+    .a4 {
+      inset: 95px;
+      border: 1px solid var(--faint);
+    }
+
+    /* marcas tipo régua em volta do anel externo */
+    .ticks {
+      inset: 8px;
+      border-radius: 50%;
+      background: repeating-conic-gradient(from 0deg, var(--dim) 0deg 1deg, transparent 1deg 6deg);
+      -webkit-mask: radial-gradient(circle, transparent 200px, #000 201px, #000 212px, transparent 213px);
+              mask: radial-gradient(circle, transparent 200px, #000 201px, #000 212px, transparent 213px);
+    }
+
+    /* arco amarelo do design original */
+    .arco {
+      inset: 22px;
+      border: 4px solid transparent;
+      border-top-color: #ffb300;
+      border-radius: 50%;
+      opacity: 0.85;
+    }
+
+    /* ---------- Globo wireframe + órbitas ---------- */
+    #globo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    /* ---------- Botão do microfone ---------- */
+    #mic {
+      position: absolute;
+      inset: 130px;
+      border-radius: 50%;
+      border: 2px solid var(--cyan);
+      background: radial-gradient(circle, rgba(0, 229, 255, 0.25) 0%, rgba(3, 7, 13, 0.95) 70%);
+      color: var(--cyan);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: 6px; /* compensa o espaçamento final das letras */
+      will-change: transform, box-shadow;
+    }
+
+    #status {
+      margin-top: 70px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      letter-spacing: 4px;
+      opacity: 0.7;
+      transition: opacity 0.2s ease;
+    }
+
+    /* ---------- Responsivo ---------- */
+    @media (max-width: 1000px) {
+      body {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto auto;
+        height: auto;
+        overflow: auto;
+      }
+      .painel-direita { padding-top: 30px; }
+      .nucleo { width: 360px; height: 360px; }
+      .a2 { inset: 22px; } .a3 { inset: 45px; } .a4 { inset: 70px; }
+      .ticks { inset: 6px; }
+      #mic { inset: 95px; font-size: 13px; }
+      .relogio { position: static; text-align: center; padding: 20px 0; }
+      .centro { padding: 20px 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fundo com brilho ciano e poeira espacial -->
+  <div id="fundo">
+    <canvas id="poeira"></canvas>
+  </div>
+
+  <!-- Painel esquerdo: dados do dia -->
+  <aside class="painel">
+    <div class="painel-titulo">DADOS DO DIA</div>
+
+    <div class="card">
+      <div class="rotulo">Clima · Belo Horizonte</div>
+      <div class="valor-grande">--°C</div>
+      <div class="linha-dado"><span>Condição</span><span>--</span></div>
+      <div class="linha-dado"><span>Umidade</span><span>--%</span></div>
+      <div class="linha-dado"><span>Vento</span><span>-- km/h</span></div>
+    </div>
+
+    <div class="card">
+      <div class="rotulo">Sistema</div>
+      <div class="linha-dado"><span>Núcleo</span><span>ONLINE</span></div>
+      <div class="linha-dado"><span>API de dados</span><span>AGUARDANDO</span></div>
+    </div>
+  </aside>
+
+  <!-- Centro: núcleo com globo e botão do microfone -->
+  <main class="centro">
+    <div class="nucleo">
+      <canvas id="globo" width="480" height="480"></canvas>
+      <div class="anel ticks"></div>
+      <div class="anel a1"></div>
+      <div class="anel arco"></div>
+      <div class="anel a2"></div>
+      <div class="anel a3"></div>
+      <div class="anel a4"></div>
+      <button id="mic">J.A.R.V.I.S</button>
+    </div>
+    <div id="status">AGUARDANDO COMANDO</div>
+  </main>
+
+  <!-- Painel direito: manchetes -->
+  <aside class="painel painel-direita">
+    <div class="painel-titulo">MANCHETES</div>
+    <div id="lista-manchetes"></div>
+  </aside>
+
+  <!-- Relógio no topo direito -->
+  <div class="relogio">
+    <div id="hora">--:--:--</div>
+    <div id="data">--</div>
+  </div>
+
+  <script>
+    // ----- Relógio e data -----
+    function atualizarRelogio() {
+      const agora = new Date();
+      document.getElementById('hora').textContent =
+        agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('data').textContent =
+        agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    atualizarRelogio();
+    setInterval(atualizarRelogio, 1000);
+
+    // ----- Botão do microfone -----
+    const mic = document.getElementById('mic');
+    const status = document.getElementById('status');
+    let ouvindo = false;
+    let hover = false;
+
+    mic.addEventListener('mouseenter', () => hover = true);
+    mic.addEventListener('mouseleave', () => hover = false);
+
+    function trocarStatus(texto) {
+      status.style.opacity = 0;
+      setTimeout(() => {
+        status.textContent = texto;
+        status.style.opacity = '';
+      }, 200);
+    }
+
+    mic.addEventListener('click', () => {
+      ouvindo = !ouvindo;
+      document.body.classList.toggle('ativo', ouvindo);
+      trocarStatus(ouvindo ? 'OUVINDO...' : 'AGUARDANDO COMANDO');
+    });
+
+    // ----- Manchetes de exemplo (depois virão da API) -----
+    const manchetes = [
+      { titulo: 'Manchete de exemplo 1', fonte: 'FONTE · 00:00' },
+      { titulo: 'Manchete de exemplo 2', fonte: 'FONTE · 00:00' },
+      { titulo: 'Manchete de exemplo 3', fonte: 'FONTE · 00:00' },
+      { titulo: 'Manchete de exemplo 4', fonte: 'FONTE · 00:00' },
+      { titulo: 'Manchete de exemplo 5', fonte: 'FONTE · 00:00' }
+    ];
+
+    const lista = document.getElementById('lista-manchetes');
+    manchetes.forEach(m => {
+      const item = document.createElement('div');
+      item.className = 'manchete';
+      item.style.marginBottom = '12px';
+      item.innerHTML = `
+        <h3>${m.titulo}</h3>
+        <small>${m.fonte}</small><br>
+        <button class="btn-manchete">ABRIR</button>
+      `;
+      lista.appendChild(item);
+    });
+
+    // ----- Anéis: velocidade em graus por segundo (sentido horário se positiva) -----
+    const aneis = [
+      { el: document.querySelector('.ticks'), vel: 6,     ang: 0 },
+      { el: document.querySelector('.a1'),    vel: 25.7,  ang: 0 },
+      { el: document.querySelector('.arco'),  vel: 72,    ang: 0 },
+      { el: document.querySelector('.a2'),    vel: -16.4, ang: 0 },
+      { el: document.querySelector('.a3'),    vel: 45,    ang: 0 },
+      { el: document.querySelector('.a4'),    vel: -12,   ang: 0 }
+    ];
+
+    // ----- Poeira espacial -----
+    const pCanvas = document.getElementById('poeira');
+    const pCtx = pCanvas.getContext('2d');
+    let PW = 0, PH = 0;
+    const particulas = [];
+    const QTD_PARTICULAS = 267;
+
+    function criarParticula(espalhar) {
+      return {
+        x: Math.random() * PW,
+        y: espalhar ? Math.random() * PH : PH + 10,
+        r: 0.4 + Math.random() * 1.6,
+        vx: (Math.random() - 0.5) * 10,
+        vy: -4 - Math.random() * 8,
+        base: 0.25 + Math.random() * 0.5,
+        fase: Math.random() * Math.PI * 2,
+        tw: 0.5 + Math.random() * 1.5
+      };
+    }
+
+    function ajustarPoeira() {
+      const dpr = window.devicePixelRatio || 1;
+      PW = window.innerWidth;
+      PH = window.innerHeight;
+      pCanvas.width = PW * dpr;
+      pCanvas.height = PH * dpr;
+      pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      particulas.length = 0;
+      for (let i = 0; i < QTD_PARTICULAS; i++) particulas.push(criarParticula(true));
+    }
+    ajustarPoeira();
+    window.addEventListener('resize', ajustarPoeira);
+
+    function desenharPoeira(dt, tempo) {
+      pCtx.clearRect(0, 0, PW, PH);
+      const acel = 1 + 1.5 * intensidade;
+
+      particulas.forEach((p, i) => {
+        p.x += p.vx * acel * dt;
+        p.y += p.vy * acel * dt;
+
+        // Reaparece do lado oposto quando sai da tela
+        if (p.y < -10) { p.y = PH + 10; p.x = Math.random() * PW; }
+        if (p.x < -10) p.x = PW + 10;
+        if (p.x > PW + 10) p.x = -10;
+
+        const brilho = p.base * (0.6 + 0.4 * Math.sin(tempo * p.tw + p.fase)) * (1 + 0.5 * intensidade);
+        pCtx.beginPath();
+        pCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        pCtx.fillStyle = `rgba(0, 229, 255, ${Math.min(brilho, 1)})`;
+        pCtx.fill();
+      });
+    }
+
+    // ----- Globo wireframe + órbitas -----
+    const canvas = document.getElementById('globo');
+    const ctx = canvas.getContext('2d');
+    const W = 480;
+    const C = 240;              // centro do canvas
+    const RAIO = 150;           // raio do globo
+    const INCLINACAO = 0.35;    // inclinação do eixo, em radianos
+
+    // Nítido em telas de alta densidade de pixels
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr;
+    canvas.height = W * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    let rotacao = 0;
+    let tempo = 0;
+    let intensidade = 0;        // 0 = repouso, 1 = ativo (suavizado)
+    let escalaMic = 1;
+    let pulsos = [];
+    let ultimoPulso = 0;
+
+    const CONFIG_ORBITAS = [
+      { achat: 0.25, rotZ: 0.2,  fase: 0.0, dist: 180, vel: 0.8, ondas: 3 },
+      { achat: 0.45, rotZ: -0.5, fase: 2.1, dist: 192, vel: 0.6, ondas: 4 },
+      { achat: 0.15, rotZ: 0.9,  fase: 4.2, dist: 205, vel: 1.0, ondas: 2 },
+      { achat: 0.60, rotZ: 1.6,  fase: 1.0, dist: 170, vel: 0.5, ondas: 5 },
+      { achat: 0.35, rotZ: -1.2, fase: 3.3, dist: 200, vel: 0.7, ondas: 3 },
+      { achat: 0.50, rotZ: 2.6,  fase: 5.0, dist: 186, vel: 0.9, ondas: 4 }
+    ];
+    const orbitas = CONFIG_ORBITAS.map(o => ({ ...o, ang: o.fase }));
+
+    function projetar(lat, lon) {
+      const x0 = Math.cos(lat) * Math.sin(lon + rotacao);
+      const y0 = Math.sin(lat);
+      const z0 = Math.cos(lat) * Math.cos(lon + rotacao);
+
+      const y1 = y0 * Math.cos(INCLINACAO) - z0 * Math.sin(INCLINACAO);
+      const z1 = y0 * Math.sin(INCLINACAO) + z0 * Math.cos(INCLINACAO);
+
+      return { x: C + RAIO * x0, y: C - RAIO * y1, z: z1 };
+    }
+
+    function desenharLinhaEsfera(lat, lon) {
+      const N = 90;
+      let anterior = null;
+
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const p = lat !== null
+          ? projetar(lat, -Math.PI + t * 2 * Math.PI)
+          : projetar(-Math.PI / 2 + t * Math.PI, lon);
+
+        if (anterior) {
+          const frente = (p.z + anterior.z) > 0;
+          ctx.strokeStyle = frente
+            ? `rgba(0, 229, 255, ${0.7 + 0.25 * intensidade})`
+            : 'rgba(0, 229, 255, 0.12)';
+          ctx.lineWidth = frente ? 1 : 0.8;
+          ctx.beginPath();
+          ctx.moveTo(anterior.x, anterior.y);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }
+        anterior = p;
+      }
+    }
+
+    function desenharGrade() {
+      for (let lat = -80; lat <= 80; lat += 10) {
+        desenharLinhaEsfera(lat * Math.PI / 180, null);
+      }
+      for (let lon = 0; lon < 360; lon += 10) {
+        desenharLinhaEsfera(null, lon * Math.PI / 180);
+      }
+    }
+
+    function desenharContorno() {
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(C, C, RAIO, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function desenharAnelHorizontal() {
+      ctx.save();
+      ctx.translate(C, C);
+      ctx.rotate(-0.15 + 0.05 * Math.sin(tempo * 0.4));
+      ctx.beginPath();
+      ctx.ellipse(0, 0, RAIO + 22, (RAIO + 22) * 0.28, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(0, 229, 255, ${0.45 + 0.3 * intensidade})`;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 7]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function desenharMarcasExternas() {
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.5)';
+      ctx.lineWidth = 1;
+      for (let a = 0; a < 360; a += 4) {
+        const rad = a * Math.PI / 180;
+        const tamanho = a % 20 === 0 ? 10 : 5;
+        const r1 = 232;
+        const r2 = r1 - tamanho;
+        ctx.beginPath();
+        ctx.moveTo(C + r1 * Math.cos(rad), C + r1 * Math.sin(rad));
+        ctx.lineTo(C + r2 * Math.cos(rad), C + r2 * Math.sin(rad));
+        ctx.stroke();
+      }
+    }
+
+    // Raio com harmônicos: a órbita nunca fica um círculo perfeito
+    function raioIrregular(a, o) {
+      return o.dist * (1
+        + 0.06 * Math.sin(o.ondas * a + o.fase)
+        + 0.03 * Math.sin(7 * a - o.fase * 1.3)
+        + 0.02 * Math.sin(11 * a + o.fase * 0.5));
+    }
+
+    function desenharOrbitas(dt) {
+      orbitas.forEach(o => {
+        const vel = o.vel * (1 + 2.5 * intensidade) * (1 + 0.35 * Math.sin(tempo * 0.7 + o.fase));
+        o.ang += vel * dt;
+
+        ctx.save();
+        ctx.translate(C, C);
+        ctx.rotate(o.rotZ + 0.05 * Math.sin(tempo * 0.3 + o.fase));
+
+        // Trilha
+        ctx.beginPath();
+        for (let i = 0; i <= 240; i++) {
+          const a = (i / 240) * Math.PI * 2;
+          const r = raioIrregular(a, o);
+          const x = Math.cos(a) * r;
+          const y = Math.sin(a) * r * o.achat;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = `rgba(0, 229, 255, ${0.25 + 0.35 * intensidade})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Ponto brilhante
+        const r = raioIrregular(o.ang, o);
+        const px = Math.cos(o.ang) * r;
+        const py = Math.sin(o.ang) * r * o.achat;
+        ctx.beginPath();
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#00e5ff';
+        ctx.shadowColor = '#00e5ff';
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      });
+    }
+
+    // Ondas que saem do globo enquanto o J.A.R.V.I.S está ouvindo
+    function desenharPulsos(dt) {
+      if (ouvindo && tempo - ultimoPulso > 0.9) {
+        pulsos.push({ r: RAIO, vida: 1 });
+        ultimoPulso = tempo;
+      }
+      pulsos = pulsos.filter(p => p.vida > 0);
+      pulsos.forEach(p => {
+        p.r += 140 * dt;
+        p.vida -= 0.7 * dt;
+        ctx.beginPath();
+        ctx.arc(C, C, p.r, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(0, 229, 255, ${0.5 * Math.max(p.vida, 0)})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+
+    // ----- Loop principal: um único ciclo para tudo -----
+    let ultimo = performance.now();
+
+    function loop(agora) {
+      const dt = Math.min((agora - ultimo) / 1000, 0.05); // limita saltos após aba inativa
+      ultimo = agora;
+      tempo += dt;
+
+      // Transição suave entre repouso e ativo (~0,3 s)
+      intensidade += ((ouvindo ? 1 : 0) - intensidade) * (1 - Math.exp(-dt * 4));
+
+      // Multiplicador de velocidade: 1x em repouso, ~2,2x ativo, com leve irregularidade
+      const mult = 1 + 1.2 * intensidade;
+
+      // Anéis
+      aneis.forEach((a, i) => {
+        const ondulacao = 1 + 0.2 * Math.sin(tempo * 0.6 + i * 1.7);
+        a.ang += a.vel * mult * ondulacao * dt;
+        a.el.style.transform = `rotate(${a.ang}deg)`;
+      });
+
+      // Botão: escala suave ao passar o mouse e pulso ao ouvir
+      const escalaAlvo = hover ? 1.04 : 1;
+      escalaMic += (escalaAlvo - escalaMic) * (1 - Math.exp(-dt * 10));
+      const pulso = 1 + 0.035 * intensidade * Math.sin(tempo * 4);
+      mic.style.transform = `scale(${escalaMic * pulso})`;
+
+      const g = intensidade;
+      mic.style.boxShadow =
+        `0 0 ${25 + 30 * g}px rgba(0, 229, 255, ${0.4 + 0.5 * g}), ` +
+        `inset 0 0 ${20 + 10 * g}px rgba(0, 229, 255, ${0.2 + 0.2 * g})`;
+
+      // Poeira espacial
+      desenharPoeira(dt, tempo);
+
+      // Canvas do globo
+      ctx.clearRect(0, 0, W, W);
+      desenharContorno();
+      desenharAnelHorizontal();
+      desenharMarcasExternas();
+      desenharGrade();
+      desenharOrbitas(dt);
+      desenharPulsos(dt);
+
+      // Rotação do globo: irregular e mais rápida quando ativo
+      rotacao += (0.24 + 0.18 * Math.sin(tempo * 0.5)) * mult * dt;
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
